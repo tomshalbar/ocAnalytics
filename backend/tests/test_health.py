@@ -1,10 +1,12 @@
 
+import psycopg
 import unittest
 from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
 from backend.main import app
+
 
 
 class HealthEndpointTests(unittest.TestCase):
