@@ -92,3 +92,47 @@ class HttpBoundaryTests(unittest.TestCase):
             "stale_locations": 1,
             "freshness_threshold_minutes": 30,
         })
+
+    @patch.object(routes, "get_db_connection")
+    def test_nonnumeric_location_id_is_rejected_before_querying(self, connect):
+        response = self.client.get("/locations/court-a/latest")
+
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(response.json()["detail"][0]["loc"], ["path", "location_id"])
+        connect.assert_not_called()
+
+    @patch.object(routes, "query", return_value=None)
+    def test_missing_latest_observation_returns_not_found(self, query):
+        response = self.client.get("/locations/42/latest")
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json(), {"detail": "Location not found"})
+        self.assertEqual(query.call_args.args[1], (42,))
+
+    @patch.object(routes, "query")
+    def test_latest_closed_observation_preserves_zero_and_null(self, query):
+        collected = datetime(2026, 9, 1, 12, tzinfo=timezone.utc)
+        query.return_value = {
+            "id": 1,
+            "LocationId": 42,
+            "FacilityId": 7,
+            "CountOfParticipants": None,
+            "PercetageCapacity": None,
+            "LastCount": 0,
+            "IsClosed": True,
+            "LastUpdatedDateAndTime": None,
+            "runDatetime": collected,
+        }
+
+        with patch.object(routes, "datetime") as clock:
+            clock.now.return_value = collected
+            response = self.client.get("/locations/42/latest")
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["LastCount"], 0)
+        self.assertIsNone(data["CountOfParticipants"])
+        self.assertIsNone(data["LastUpdatedDateAndTime"])
+        self.assertTrue(data["IsClosed"])
+        self.assertTrue(data["is_stale"])
+        self.assertFalse(data["collection_is_stale"])

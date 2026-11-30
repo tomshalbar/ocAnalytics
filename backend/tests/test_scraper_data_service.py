@@ -32,3 +32,21 @@ class ScraperConnectionTests(unittest.TestCase):
             self.assertFalse(insert_into_database(self.frame))
         context.__exit__.assert_called_once()
         self.assertIs(context.__exit__.call_args.args[0], psycopg.OperationalError)
+
+    @patch("backend.services.scraper_data_service.get_db_connection")
+    def test_insert_passes_columns_in_order_and_preserves_zero(self, connect):
+        connection = connect.return_value.__enter__.return_value
+        cursor = connection.cursor.return_value.__enter__.return_value
+        self.frame["PercetageCapacity"] = float("nan")
+        self.frame["LastUpdatedDateAndTime"] = pd.Series([pd.NaT], dtype="datetime64[ns]")
+        collected = self.frame.loc[0, "runDatetime"]
+
+        self.assertTrue(insert_into_database(self.frame))
+
+        cursor.executemany.assert_called_once()
+        sql, rows = cursor.executemany.call_args.args
+        self.assertIn('ON CONFLICT ("LocationId", "runDatetime")', sql)
+        self.assertIn("DO NOTHING", sql)
+        self.assertEqual(rows, [(1, 0, None, None, 5, 2, False, collected)])
+        self.assertTrue(pd.isna(self.frame.loc[0, "PercetageCapacity"]))
+        self.assertTrue(pd.isna(self.frame.loc[0, "LastUpdatedDateAndTime"]))
