@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { AppText } from "@/components/ui/app-text";
 import { Card } from "@/components/ui/card";
 import type { LocationForecast } from "@/data/api/forecasts";
-import { formatReadingTime } from "@/data/api/locations";
+import { useDateTime } from "@/time/date-time-provider";
 
 export function ForecastCard({
   forecast,
@@ -12,6 +12,7 @@ export function ForecastCard({
   forecast: LocationForecast;
   title: string;
 }) {
+  const { formatDateTime } = useDateTime();
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 60000);
@@ -28,10 +29,10 @@ export function ForecastCard({
         zone.
       </AppText>
       <AppText variant="caption">
-        Generated: {formatReadingTime(forecast.generated_at)}
+        Generated: {formatDateTime(forecast.generated_at)}
       </AppText>
       <AppText variant="caption">
-        History through: {formatReadingTime(forecast.data_through)}
+        History through: {formatDateTime(forecast.data_through)}
       </AppText>
       <AppText variant="caption">
         {forecast.used_fallback
@@ -52,7 +53,7 @@ export function ForecastCard({
       {points.map((point) => (
         <View key={point.timestamp} style={styles.row}>
           <AppText variant="caption" style={styles.time}>
-            {formatReadingTime(point.timestamp)}
+            {formatDateTime(point.timestamp)}
           </AppText>
           <AppText variant="caption" style={styles.value}>
             {Math.round(point.median)}
